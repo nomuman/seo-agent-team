@@ -73,7 +73,7 @@ Phase 5  seo-tracker（週次）── reports/weekly-*.md
 - 即時差し戻し: 根拠のない数値の断定、誇大表現、他記事からの流用、申告のないプレースホルダ放置。
 - 書き直し上限: 2回。超過分は「保留」として人間にエスカレーションし、自動で通すことはしない。
 
-詳しい配点は `agents/seo-reviewer.md` を参照。
+詳しい配点は `.claude/agents/seo-reviewer.md` を参照。
 
 ## 人間の関与ポイント
 

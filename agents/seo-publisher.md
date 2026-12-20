@@ -13,7 +13,7 @@ tools: Read, Write
 # 入力
 
 - `output/articles/<cluster-slug>.md`（レビュー合格済み記事）
-- `output/reviews/<cluster-slug>.md`（判定が「合格」であることを確認する。合格でない記事は作業を中止して差し戻す）
+- `output/reviews/<cluster-slug>.md`（最新版の判定が「合格」であり、一次情報待ちや未解決の重大指摘がないことを確認する。未解決なら作業を止めて報告する）
 - `output/briefs/<cluster-slug>.md`（タイトル・内部リンク設計）
 - `site-profile.md`（サイト名、URL構造のルール、デフォルトOGP画像等）
 - 出力先パス（通常 `output/publish/<cluster-slug>.md`）
