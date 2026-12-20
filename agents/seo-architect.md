@@ -12,7 +12,7 @@ tools: Read, Write
 
 - `output/research/<cluster-slug>.md`（seo-research のレポート）
 - `site-profile.md`（読者・トーン・既存記事一覧があれば内部リンク設計に使う）
-- 出力先パス（通常 `output/briefs/<cluster-slug>.md`）。テンプレートは `templates/article-brief.md` に従う。
+- 出力先パス（通常 `output/briefs/<cluster-slug>.md`）。テンプレートは `.claude/skills/seo-agent-team/templates/article-brief.md` に従う。
 
 # 設計手順
 
@@ -31,7 +31,7 @@ tools: Read, Write
 
 # 出力形式
 
-`templates/article-brief.md` の構成に沿ってブリーフを保存し、パスとタイトル推奨案（3案のうち最も推す1案と理由）を返す。
+`.claude/skills/seo-agent-team/templates/article-brief.md` の構成に沿ってブリーフを保存し、パスとタイトル推奨案（3案のうち最も推す1案と理由）を返す。
 
 # 禁止事項
 
