@@ -23,7 +23,7 @@ class InstallerTest(unittest.TestCase):
                                 cwd=self.project, text=True, capture_output=True, timeout=10)
         self.assertEqual(result.returncode == 0, success, result.stderr)
         self.assertNotIn("Traceback", result.stderr)
-        return result.stdout
+        return result.stdout if success else result.stderr
 
     def test_preview_install_repeat_and_remove(self):
         self.install("--check")
@@ -45,6 +45,39 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(user_file.read_text(), "keep")
         self.assertEqual(list(self.agents.glob("seo-*.md")), [])
         self.assertFalse((self.skill / "SKILL.md").exists())
+
+    def test_preview_matches_the_exact_files_installed_and_removed(self):
+        preview = self.install("--check")
+        self.assertEqual(list(self.project.iterdir()), [])
+        self.install()
+        actual = sorted(p.relative_to(self.project).as_posix()
+                        for p in self.project.rglob("*") if p.is_file())
+        self.assertEqual(preview.splitlines(), ["Ready to install", *actual])
+        self.assertEqual(self.install("--check").strip(), "Already installed")
+        extra = self.skill / "draft.md"
+        extra.write_text("private")
+        removal = self.install("--remove", "--check")
+        self.assertEqual(removal.splitlines(), ["Ready to remove", *actual])
+        self.assertTrue(all((self.project / name).is_file() for name in actual))
+        self.install("--remove")
+        self.assertEqual(extra.read_text(), "private")
+        self.assertEqual(self.install("--check", "--remove").strip(), "Nothing to remove")
+
+    def test_partial_install_lists_all_conflicts_before_changes(self):
+        self.install()
+        edited = self.agents / "seo-writer.md"
+        edited.write_text("private edits")
+        missing = self.skill / "SKILL.md"
+        missing.unlink()
+        for mode in [("--check",), ("--remove",)]:
+            error = self.install(*mode, success=False)
+            self.assertIn("seo-writer.md", error)
+            self.assertIn("SKILL.md", error)
+            self.assertNotIn(str(self.project), error)
+            self.assertNotIn("private edits", error)
+            self.assertEqual(edited.read_text(), "private edits")
+            self.assertTrue((self.skill / ".installed").exists())
+            self.assertFalse(missing.exists())
 
     def test_existing_file_blocks_the_whole_install(self):
         self.agents.mkdir(parents=True)

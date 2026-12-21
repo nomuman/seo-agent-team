@@ -13,7 +13,7 @@ python3 install.py ../my-site --check
 python3 install.py ../my-site
 ```
 
-`--check` はファイルを書き込みません。導入先の同名ファイルが異なる場合や、一部だけが配置済みの場合は停止します。導入後の配置は以下のとおりです。
+`--check` は導入予定の14ファイルを相対パスで表示します。書き込みは行いません。内容が異なるファイル（`Different`）や不足しているファイル（`Missing`）がある場合は一覧を確認し、手元のファイルと配布版を比較してください。
 
 | 配置先 | 内容 |
 |---|---|
@@ -52,9 +52,10 @@ python3 install.py ../my-site
 
 ```sh
 python3 -m unittest discover -s tests -v
+python3 install.py ../my-site --remove --check
 python3 install.py ../my-site --remove
 ```
 
-`--remove` は導入時と同じ版で実行してください。導入ファイルに変更がある場合は削除を止めます。記事、サイト情報、他のエージェントは残ります。
+`--remove --check` で削除対象だけを確認できます。`--remove` は導入時と同じ版で実行してください。導入ファイルに変更がある場合は削除を止めます。記事、サイト情報、他のエージェントは残ります。
 
 [MIT License](LICENSE)

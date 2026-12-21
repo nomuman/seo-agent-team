@@ -29,35 +29,42 @@ def apply(project, check=False, remove=False):
         raise ValueError("Choose an existing project directory")
     project = project.resolve()
     files = package()
-    existing = []
+    missing = []
+    changed = []
     for relative, content in files.items():
         current = project
         for part in relative.parts:
             current /= part
             if current.is_symlink():
-                raise ValueError(f"Refusing a symbolic link in {relative}")
+                raise ValueError(f"Refusing a symbolic link at {current.relative_to(project)}")
             if current != project / relative and current.exists() and not current.is_dir():
-                raise ValueError(f"Expected a directory at {current}")
-        if current.exists():
-            if not current.is_file() or current.read_bytes() != content:
-                raise ValueError(f"Existing file differs at {relative}")
-            existing.append(relative)
+                raise ValueError(f"Expected a directory at {current.relative_to(project)}")
+        if not current.exists():
+            missing.append(relative)
+        elif not current.is_file() or current.read_bytes() != content:
+            changed.append(relative)
 
-    if existing and len(existing) != len(files):
-        raise ValueError("Found a partial installation. No files were changed.")
+    installed = len(missing) < len(files)
+    if changed or (installed and missing):
+        conflicts = [f"Different: {path}" for path in sorted(changed)]
+        conflicts.extend(f"Missing: {path}" for path in sorted(missing))
+        raise ValueError("No files were changed. Check the following files.\n" + "\n".join(conflicts))
+
+    if remove and not installed:
+        print("Nothing to remove")
+        return
+    if installed and not remove:
+        print("Already installed")
+        return
     if check:
-        print("Already installed" if existing else "Ready to install")
+        print("Ready to remove" if remove else "Ready to install")
+        for relative in sorted(files):
+            print(relative.as_posix())
         return
     if remove:
-        if existing:
-            for relative in reversed(existing):
-                (project / relative).unlink()
-            print("Removed seo-agent-team files")
-        else:
-            print("Nothing to remove")
-        return
-    if existing:
-        print("Already installed")
+        for relative in reversed(files):
+            (project / relative).unlink()
+        print("Removed seo-agent-team files")
         return
 
     created = []
@@ -78,9 +85,8 @@ def apply(project, check=False, remove=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="check for conflicts without writing")
-    mode.add_argument("--remove", action="store_true", help="remove only an unchanged installation")
+    parser.add_argument("--check", action="store_true", help="list files to install or remove without writing")
+    parser.add_argument("--remove", action="store_true", help="remove only an unchanged installation")
     args = parser.parse_args()
     try:
         apply(args.project, args.check, args.remove)
