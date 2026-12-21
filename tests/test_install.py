@@ -3,7 +3,10 @@ import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import unittest
+
+import install
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,6 +105,79 @@ class InstallerTest(unittest.TestCase):
         (self.project / ".claude").symlink_to(outside, target_is_directory=True)
         self.install(success=False)
         self.assertEqual(list(outside.iterdir()), [])
+
+    def test_interrupted_removal_restores_files_and_allows_retry(self):
+        self.install()
+        before = {name: (self.project / name).read_bytes() for name in install.package()}
+        unlink = Path.unlink
+        removed = []
+
+        def fail_partway(path):
+            if len(removed) == 3:
+                raise PermissionError("locked", str(self.project))
+            unlink(path)
+            removed.append(path)
+
+        with patch.object(Path, "unlink", fail_partway), self.assertRaises(PermissionError):
+            install.apply(self.project, remove=True)
+
+        self.assertEqual(len(removed), 3)
+        self.assertEqual(before, {name: (self.project / name).read_bytes() for name in before})
+        self.assertEqual(self.install("--check").strip(), "Already installed")
+        self.install("--remove")
+
+    def test_edit_during_removal_survives_and_other_files_are_restored(self):
+        self.install()
+        unlink = Path.unlink
+        changed = self.agents / "seo-research.md"
+        edited = False
+
+        def edit_next_file(path):
+            nonlocal edited
+            unlink(path)
+            if not edited:
+                changed.write_text("keep new text")
+                edited = True
+
+        with patch.object(Path, "unlink", edit_next_file), self.assertRaises(ValueError) as caught:
+            install.apply(self.project, remove=True)
+        self.assertNotIn(str(self.project), str(caught.exception))
+        self.assertIn("seo-research.md", str(caught.exception))
+        self.assertEqual(changed.read_text(), "keep new text")
+        self.assertTrue(all((self.project / name).is_file() for name in install.package()))
+
+    def test_failed_install_keeps_user_edit_while_cleaning_up(self):
+        original = Path.open
+        custom = self.agents / "seo-architect.md"
+
+        def fail_third(path, mode="r", *args, **kwargs):
+            if mode == "xb" and path.name == "seo-publisher.md":
+                custom.write_text("new work")
+                raise PermissionError("cannot write")
+            return original(path, mode, *args, **kwargs)
+
+        with patch.object(Path, "open", fail_third), self.assertRaises(PermissionError):
+            install.apply(self.project)
+        self.assertEqual(custom.read_text(), "new work")
+        self.assertFalse((self.agents / "seo-keyword.md").exists())
+
+    def test_recovery_leaves_replacement_file_and_lists_unrestored_path(self):
+        self.install()
+        unlink = Path.unlink
+        first = self.agents / "seo-architect.md"
+
+        def replace_first(path):
+            if path == first:
+                unlink(path)
+                first.write_text("new work")
+            else:
+                raise PermissionError("locked")
+
+        with patch.object(Path, "unlink", replace_first), self.assertRaises(ValueError) as caught:
+            install.apply(self.project, remove=True)
+        self.assertNotIn(str(self.project), str(caught.exception))
+        self.assertIn("seo-architect.md", str(caught.exception))
+        self.assertEqual(first.read_text(), "new work")
 
     def test_installed_definitions_resolve_their_references(self):
         self.install()
