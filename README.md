@@ -1,61 +1,54 @@
 # seo-agent-team
 
-Claude Code で SEO 記事の調査、構成、執筆、レビューを分担するための、7つのエージェント定義とスキルです。記事ごとに下書きとレビューをファイルで渡し、合格した記事には公開前チェックリストを付けます。CMS への投稿は人が行います。
+Claude Code で記事を作るための7つの役割です。調べた資料、読者向けの原稿、修正の理由を別々のファイルに残します。CMS への投稿は人が行います。
 
-[架空の工務店の例](examples/example-run.md) では、費用相場の出典と内部リンクが欠けていた記事を差し戻し、見積もりの根拠を補ってから再レビューする流れを追えます。
+[見積もり2枚から記事を書く例](examples/example-run.md)では、見かけ上は3万円安い会社に「別途」の費用がありました。資料の追加を頼んだところから、比較結果が逆になるまでを追えます。
 
-## 既存プロジェクトに導入する
+## 1本試す
 
-このリポジトリのルートで実行します。Python 3.10 以上を使い、`../my-site` は記事を作るプロジェクトのディレクトリに置き換えます。
+Python 3.10 以上を使います。`../my-site` を記事を書くプロジェクトの場所に置き換え、このリポジトリで実行します。
 
 ```sh
 python3 install.py ../my-site --check
 python3 install.py ../my-site
 ```
 
-`--check` は導入予定の14ファイルを相対パスで表示します。書き込みは行いません。内容が異なるファイル（`Different`）や不足しているファイル（`Missing`）がある場合は一覧を確認し、手元のファイルと配布版を比較してください。
+1行目で導入予定の14ファイルを確認し、2行目でそのプロジェクトの `.claude/` に配置します。
+`Different` は手元と配布版の内容が違うファイル、`Missing` は一部しか導入されていないときに足りないファイルです。どちらも上書きせずに止まります。
 
-| 配置先 | 内容 |
-|---|---|
-| `.claude/agents/` | [7つの役割](agents) |
-| `.claude/skills/seo-agent-team/` | [SKILL.md](SKILL.md)、導入記録、ライセンス |
-| `.claude/skills/seo-agent-team/templates/` | [サイト情報](templates/site-profile.md)、[記事設計](templates/article-brief.md)、[週次レポート](templates/weekly-report.md) |
-| `.claude/skills/seo-agent-team/docs/` | [工程と成果物の対応表](docs/architecture.md) |
-
-## 1記事を試す
-
-導入先のプロジェクトに `site-profile.md` を作り、[サイト情報のひな形](templates/site-profile.md) を参考に、想定読者、扱う商品、利用できる一次資料を書きます。顧客名や個人の連絡先は削り、公開許可のある事例だけを使ってください。
-
-導入先で Claude Code を開き、次のように依頼します。
+導入先で Claude Code を開き、読者の疑問と使える資料を渡します。
 
 ```text
-/seo-agent-team site-profile.md を使って「キッチン リフォーム 費用」の記事を1本作ってください。見積もりの実例が足りない場合は、必要な項目を一覧にして止めてください。
+/seo-agent-team キッチンの見積もりを2社から取った人に向けて、合計金額を比べるときの注意点を1本書いてください。掲載してよい資料は estimates.md です。条件がそろわなければ、比較に足りない項目を教えてください。
 ```
 
-| 担当 | 確認するファイル |
+`estimates.md` は手元の資料に置き換えてください。氏名、住所、連絡先は事前に取り除きます。何度も使う情報は [site-profile.md](templates/site-profile.md) にまとめられます。
+
+## 結果を読む
+
+| 確認したいこと | 導入先で開く場所 |
 |---|---|
-| `seo-keyword` | `output/keywords/keyword-map.md` で対象と優先順位を決めます。 |
-| `seo-research` | `output/research/` に参照したページと調査時点を記録します。 |
-| `seo-architect` | `output/briefs/` に構成、必要な資料、内部リンクをまとめます。 |
-| `seo-writer` | `output/articles/` に記事を書きます。 |
-| `seo-reviewer` | `output/reviews/` に採点理由、修正点、再審査の結果を残します。 |
-| `seo-publisher` | `output/publish/` にタイトル、説明文、構造化データ案と確認事項をまとめます。 |
-| `seo-tracker` | 公開後のデータを渡した場合に `output/reports/` に変化と改善候補をまとめます。 |
+| 原稿がない。何の資料が必要か | `output/briefs/` |
+| どの資料を根拠にしたか | `output/research/` |
+| 本文と、修正を求められた箇所 | `output/articles/` と `output/reviews/` |
+| 合格した原稿のタイトル・説明文・人が確認する項目 | `output/publish/` |
 
-## 公開前に確認すること
+[レビュー基準](agents/seo-reviewer.md)は合計80点以上、検索意図15/25点以上、信頼性12/20点以上。根拠のない数字や流用など重大な指摘があれば得点にかかわらず差し戻します。書き直しは2回まで。公開前には出典と掲載許可を確認してください。
 
-[レビュー基準](agents/seo-reviewer.md) は合計80点以上、検索意図が25点中15点以上、信頼性が20点中12点以上です。根拠のない数値や他記事からの流用があれば得点にかかわらず差し戻します。2回の書き直し後も基準に届かなければ保留です。一次資料が不足している場合は提供を待ちます。
+テーマの選定や、提供した週次データの集計だけを頼むこともできます。[役割ごとの出力先](docs/architecture.md)と[依頼の分け方](SKILL.md)を参照してください。
 
-点数は編集作業の目安です。公開前に出典、引用の範囲、事例の掲載許可を確認します。検索順位と流入の推移は、提供された Search Console などのデータを使います。
+## 更新・取り外し
 
-## テストと取り外し
+導入時と同じ版で実行します。更新するときは旧版で取り外した後、新しい版で導入します。
 
 ```sh
-python3 -m unittest discover -s tests -v
 python3 install.py ../my-site --remove --check
 python3 install.py ../my-site --remove
 ```
 
-`--remove --check` で削除対象だけを確認できます。`--remove` は導入時と同じ版で実行してください。導入ファイルに変更がある場合は削除を止めます。記事、サイト情報、他のエージェントは残ります。
+削除対象は導入した14ファイルです。記事、サイト情報、他のエージェントは残ります。変更を加えたファイルがあれば、差分を控えてから扱いを決めてください。
+取り外しが途中で止まると、削除済みのファイルを復元します。復元できなかったファイルは名前を表示します。`--check` で状態を確かめてください。
+
+導入と取り外しのテストは `python3 -m unittest discover -s tests -v` で実行できます。
 
 [MIT License](LICENSE)

@@ -24,6 +24,40 @@ def package():
     return files
 
 
+def checked_path(project, relative):
+    current = project
+    for part in relative.parts:
+        current /= part
+        if current.is_symlink():
+            raise ValueError(f"Refusing a symbolic link at {current.relative_to(project)}")
+        if current != project / relative and current.exists() and not current.is_dir():
+            raise ValueError(f"Expected a directory at {current.relative_to(project)}")
+    return current
+
+
+def remove_files(project, files):
+    removed = []
+    try:
+        for relative, content in files.items():
+            current = checked_path(project, relative)
+            if not current.is_file() or current.read_bytes() != content:
+                raise ValueError(f"Changed during removal: {relative}. Compare with --check.")
+            current.unlink()
+            removed.append(relative)
+    except (OSError, ValueError) as error:
+        incomplete = []
+        for relative in removed:
+            try:
+                with checked_path(project, relative).open("xb") as stream:
+                    stream.write(files[relative])
+            except (OSError, ValueError):
+                incomplete.append(str(relative))
+        if incomplete:
+            raise ValueError("Could not restore these files. Compare with --check.\n"
+                             + "\n".join(incomplete)) from error
+        raise
+
+
 def apply(project, check=False, remove=False):
     if not project.is_dir() or project.is_symlink():
         raise ValueError("Choose an existing project directory")
@@ -32,13 +66,7 @@ def apply(project, check=False, remove=False):
     missing = []
     changed = []
     for relative, content in files.items():
-        current = project
-        for part in relative.parts:
-            current /= part
-            if current.is_symlink():
-                raise ValueError(f"Refusing a symbolic link at {current.relative_to(project)}")
-            if current != project / relative and current.exists() and not current.is_dir():
-                raise ValueError(f"Expected a directory at {current.relative_to(project)}")
+        current = checked_path(project, relative)
         if not current.exists():
             missing.append(relative)
         elif not current.is_file() or current.read_bytes() != content:
@@ -62,33 +90,36 @@ def apply(project, check=False, remove=False):
             print(relative.as_posix())
         return
     if remove:
-        for relative in reversed(files):
-            (project / relative).unlink()
+        remove_files(project, files)
         print("Removed seo-agent-team files")
         return
 
     created = []
     try:
         for relative, content in files.items():
-            destination = project / relative
+            destination = checked_path(project, relative)
             destination.parent.mkdir(parents=True, exist_ok=True)
             with destination.open("xb") as stream:
-                created.append(destination)
+                created.append(relative)
                 stream.write(content)
-    except OSError:
-        for destination in reversed(created):
-            destination.unlink(missing_ok=True)
+    except (OSError, ValueError):
+        for relative in reversed(created):
+            destination = checked_path(project, relative)
+            if destination.is_file() and destination.read_bytes() == files[relative]:
+                destination.unlink()
         raise
     print(f"Installed {len(AGENTS)} agents and {SKILL}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("project", type=Path)
+    parser.add_argument("project", type=Path, help="existing directory where you run Claude Code")
     parser.add_argument("--check", action="store_true", help="list files to install or remove without writing")
     parser.add_argument("--remove", action="store_true", help="remove only an unchanged installation")
     args = parser.parse_args()
     try:
         apply(args.project, args.check, args.remove)
-    except (ValueError, OSError) as error:
+    except ValueError as error:
         sys.exit(str(error))
+    except OSError as error:
+        sys.exit(f"{type(error).__name__}. Check access to the project and run --check to inspect the files.")
