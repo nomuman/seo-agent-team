@@ -76,7 +76,7 @@ def apply(project, check=False, remove=False):
     if changed or (installed and missing):
         conflicts = [f"Different: {path}" for path in sorted(changed)]
         conflicts.extend(f"Missing: {path}" for path in sorted(missing))
-        raise ValueError("No files were changed. Check the following files.\n" + "\n".join(conflicts))
+        raise ValueError("No changes made. Compare these files with your installed version.\n" + "\n".join(conflicts))
 
     if remove and not installed:
         print("Nothing to remove")
@@ -112,7 +112,7 @@ def apply(project, check=False, remove=False):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("project", type=Path, help="existing directory where you run Claude Code")
     parser.add_argument("--check", action="store_true", help="list files to install or remove without writing")
     parser.add_argument("--remove", action="store_true", help="remove only an unchanged installation")
