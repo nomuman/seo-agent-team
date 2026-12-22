@@ -66,6 +66,15 @@ class InstallerTest(unittest.TestCase):
         self.assertEqual(extra.read_text(), "private")
         self.assertEqual(self.install("--check", "--remove").strip(), "Nothing to remove")
 
+    def test_shortened_remove_options_cannot_delete_an_installation(self):
+        self.install()
+        for option in ("--r", "--rem", "--remov"):
+            with self.subTest(option=option):
+                self.install(option, success=False)
+                self.assertEqual(self.install("--check").strip(), "Already installed")
+        self.install("--remove")
+        self.assertEqual(self.install("--remove", "--check").strip(), "Nothing to remove")
+
     def test_partial_install_lists_all_conflicts_before_changes(self):
         self.install()
         edited = self.agents / "seo-writer.md"
