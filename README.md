@@ -4,6 +4,26 @@ Claude Code で記事の調査、執筆、校正を分担します。原稿か�
 
 [キッチンの見積もりを比べる例](examples/example-run.md)では、3万円安く見えた会社が、撤去費を含めると2万円高くなります。
 
+## どちらの端末でも改善したのに、なぜ全体のクリック率が落ちた？
+
+```sh
+python3 scripts/ctr_mix.py --demo
+```
+
+架空の2区分でクリック率が10％から11％、1％から2％に上がりました。全体は9.1％から2.9％に下がっています。前週の表示回数の比率を固定すると今週は10.1％。各区分での改善が合計で1ポイントあり、表示の構成変化が7.2ポイント分を押し下げました。タイトルを変える前に、どの区分で表示が増えたかを確かめられます。
+
+手元の2期間を比べるには、ヘッダーを含む次の形式で `python3 scripts/ctr_mix.py < counts.csv` を実行します。導入先では `.claude/skills/seo-agent-team/scripts/ctr_mix.py` にあります。
+
+```csv
+segment,old_clicks,old_impressions,new_clicks,new_impressions
+A,90,900,11,100
+B,1,100,18,900
+```
+
+期間の長さ、抽出条件、区分をそろえ、全体を重複なく覆う2〜200行を用意してください。区分は仮名で十分です。UTF-8で64KiB以内、件数は16桁以内の非負整数を使います。欠損や表示回数ゼロがあれば、行を削らず比較を保留します。表示は小数4桁、判定は丸め前です。
+
+**Try it offline.** Python 3.10+ with no extra packages. Pipe the CSV above into the script. Use two comparable periods and disjoint groups covering the same audience. The current rates are first weighted by previous impression shares, then by current shares. The two changes in percentage points add up to the observed shift before rounding. This is a descriptive comparison. It cannot establish why the audience changed or whether an edit helped.
+
 ## 1本試す
 
 Python 3.10 以上を使います。`../my-site` を記事を書くプロジェクトの場所に置き換え、このリポジトリで実行します。
@@ -13,7 +33,7 @@ python3 install.py ../my-site --check
 python3 install.py ../my-site
 ```
 
-1行目で14ファイルの一覧を確認し、2行目で `.claude/` に配置します。
+1行目で15ファイルの一覧を確認し、2行目で `.claude/` に配置します。
 `Different` は手元と配布版の内容が違うファイル、`Missing` は一部しか導入されていないときに足りないファイルです。どちらも上書きせずに止まります。
 
 導入に失敗すると、今回作成したファイルのうち配布版と一致するものを取り除きます。書きかけや編集中のファイルは残ります。表示されたファイルを確認して退避し、`--check` で `Ready to install` が出たら再実行できます。
@@ -51,7 +71,7 @@ python3 install.py ../my-site --remove --check
 python3 install.py ../my-site --remove
 ```
 
-取り外しには `--remove` と最後まで入力します。削除対象は導入した14ファイルです。記事、サイト情報、他のエージェントは残ります。変更を加えたファイルがあれば、差分を控えてから扱いを決めてください。
+取り外しには `--remove` と最後まで入力します。削除対象は導入した15ファイルです。記事、サイト情報、他のエージェントは残ります。変更を加えたファイルがあれば、差分を控えてから扱いを決めてください。
 取り外しが途中で止まると、削除済みのファイルを復元します。復元できなかったファイルは名前を表示します。`--check` で状態を確かめてください。
 
 導入と取り外しのテストは `python3 -m unittest discover -s tests -v` で実行できます。
