@@ -32,6 +32,22 @@ def segments(text):
         raise ValueError
 
 
+def reference_check(previous, current):
+    """Interpolate audience shares, keeping each segment's rate change fixed."""
+    print(f"Within segments at current shares: {float(100*current):+.4f} pp")
+    if previous * current < 0:
+        crossing = previous / (previous - current)
+        print(f"Direction is reference-sensitive. Approximate break-even at "
+              f"{float(100*crossing):.4f}% of the way from previous to current shares.")
+        print("Report both estimates before choosing an audience to optimize for.")
+    elif previous == current == 0:
+        print("Within-segment estimate is flat at both reference mixes.")
+    elif previous == 0 or current == 0:
+        print("Within-segment estimate is flat at one endpoint. Report both estimates.")
+    else:
+        print("Same test with either mix: same direction throughout this blend.")
+
+
 def report(rows):
     old, before, new, after = map(sum, zip(*rows))
     start = Fraction(old, before)
@@ -45,6 +61,8 @@ def report(rows):
         print("Reversal. Every segment moved against the overall CTR.")
     elif (end - start) * (fixed - start) < 0:
         print("Opposing directions. The fixed-mix change runs against the overall CTR.")
+    current = sum(delta * row[3] for row, delta in zip(rows, changes)) / after
+    reference_check(fixed - start, current)
     print("Check the segment definitions and counts before attributing this change to the article.")
 
 
