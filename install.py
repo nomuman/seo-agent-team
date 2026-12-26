@@ -17,7 +17,7 @@ def package():
     for role in AGENTS:
         source = Path(f"agents/seo-{role}.md")
         files[Path(".claude") / source] = (ROOT / source).read_bytes()
-    for source in ["SKILL.md", "docs/architecture.md", "LICENSE",
+    for source in ["SKILL.md", "docs/architecture.md", "LICENSE", "scripts/ctr_mix.py",
                    *(f"templates/{name}.md" for name in TEMPLATES)]:
         files[SKILL / source] = (ROOT / source).read_bytes()
     files[SKILL / ".installed"] = b"seo-agent-team/install.py v1\n"
