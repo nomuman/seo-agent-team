@@ -20,9 +20,21 @@ A,90,900,11,100
 B,1,100,18,900
 ```
 
-期間の長さ、抽出条件、区分をそろえ、全体を重複なく覆う2〜200行を用意してください。区分は仮名で十分です。UTF-8で64KiB以内、件数は16桁以内の非負整数を使います。欠損や表示回数ゼロがあれば、行を削らず比較を保留します。表示は小数4桁、判定は丸め前です。
+期間の長さ、抽出条件、区分をそろえ、全体を重複なく覆う2〜200行を用意してください。区分は仮名で十分です。UTF-8で64KiB以内、件数は16桁以内の非負整数を使います。欠損や表示回数ゼロがあれば、行を削らず比較を保留します。表示は小数4桁で、丸めるとゼロになる微小な値は指数表記にします。判定には丸め前の値を使います。
 
 **Try it offline.** Python 3.10+ with no extra packages. Pipe the CSV above into the script. Use two comparable periods and disjoint groups covering the same audience. The current rates are first weighted by previous impression shares, then by current shares. The two changes in percentage points add up to the observed shift before rounding. This is a descriptive comparison. It cannot establish why the audience changed or whether an edit helped.
+
+### 「前週の比率を使う」という仮定も疑う
+
+前週と今週、どちらの表示構成にそろえるかで結論が逆転する例です。
+
+```sh
+printf '%s\n' 'segment,old_clicks,old_impressions,new_clicks,new_impressions' 'A,0,80,4,40' 'B,2,20,0,60' | python3 scripts/ctr_mix.py
+```
+
+前週の比率では +6 ポイント、今週では −2 ポイント。構成を前週から今週へ直線的に75%動かすと、AとBが半々になり、改善分と悪化分が打ち消し合います。どの読者を対象にするか決めるまで、両方の数字を残します。時期や因果の推定には使えません。
+
+**Which audience?** The example above changes sign when both periods use the current mix. The break-even percentage describes a blend of impression shares, not elapsed time. A stable direction only covers mixtures between these two endpoints.
 
 ## 1本試す
 
