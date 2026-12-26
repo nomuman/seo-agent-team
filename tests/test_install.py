@@ -1,8 +1,10 @@
+from contextlib import contextmanager
 from pathlib import Path
 import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 import unittest
 
@@ -165,10 +167,70 @@ class InstallerTest(unittest.TestCase):
                 raise PermissionError("cannot write")
             return original(path, mode, *args, **kwargs)
 
-        with patch.object(Path, "open", fail_third), self.assertRaises(PermissionError):
+        with patch.object(Path, "open", fail_third), self.assertRaises(ValueError) as caught:
             install.apply(self.project)
+        self.assertIsInstance(caught.exception.__cause__, PermissionError)
+        self.assertIn("seo-architect.md", str(caught.exception))
+        self.assertNotIn("new work", str(caught.exception))
         self.assertEqual(custom.read_text(), "new work")
         self.assertFalse((self.agents / "seo-keyword.md").exists())
+
+    def test_partial_write_is_preserved_and_reported_before_retry(self):
+        original = Path.open
+        partial = self.agents / "seo-keyword.md"
+
+        @contextmanager
+        def interrupt_write(path, mode="r", *args, **kwargs):
+            with original(path, mode, *args, **kwargs) as stream:
+                if mode == "xb" and path == partial:
+                    def short_write(content):
+                        stream.write(content[:14])
+                        raise OSError("no space")
+
+                    yield SimpleNamespace(write=short_write)
+                    return
+                yield stream
+
+        with patch.object(Path, "open", interrupt_write), self.assertRaises(ValueError) as caught:
+            install.apply(self.project)
+        message = str(caught.exception)
+        self.assertIn(".claude/agents/seo-keyword.md", message)
+        self.assertIn("--check", message)
+        self.assertNotIn(str(self.project), message)
+        prefix = (ROOT / "agents/seo-keyword.md").read_bytes()[:14]
+        self.assertNotIn(prefix.decode(), message)
+        self.assertEqual(list(self.agents.iterdir()), [partial])
+        self.assertEqual(partial.read_bytes(), prefix)
+        self.assertIn("Different:", self.install("--check", success=False))
+        self.assertEqual(partial.read_bytes(), prefix)
+
+    def test_failed_cleanup_reports_locked_file_and_continues_rollback(self):
+        original_open = Path.open
+        original_unlink = Path.unlink
+        locked = self.agents / "seo-keyword.md"
+
+        def fail_third(path, mode="r", *args, **kwargs):
+            if mode == "xb" and path.name == "seo-publisher.md":
+                raise OSError("no space")
+            return original_open(path, mode, *args, **kwargs)
+
+        def fail_cleanup(path):
+            if path == locked:
+                raise PermissionError("locked", str(path))
+            original_unlink(path)
+
+        with patch.object(Path, "open", fail_third), patch.object(Path, "unlink", fail_cleanup):
+            with self.assertRaises(ValueError) as caught:
+                install.apply(self.project)
+        message = str(caught.exception)
+        self.assertIn(".claude/agents/seo-keyword.md", message)
+        self.assertIn("--check", message)
+        self.assertNotIn(str(self.project), message)
+        self.assertEqual(list(self.agents.iterdir()), [locked])
+        locked.unlink()
+        self.assertIn("Ready to install", self.install("--check"))
+        self.install()
+        self.assertEqual(self.install("--check").strip(), "Already installed")
 
     def test_recovery_leaves_replacement_file_and_lists_unrestored_path(self):
         self.install()

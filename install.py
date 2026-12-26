@@ -102,11 +102,22 @@ def apply(project, check=False, remove=False):
             with destination.open("xb") as stream:
                 created.append(relative)
                 stream.write(content)
-    except (OSError, ValueError):
+    except (OSError, ValueError) as error:
+        incomplete = []
         for relative in reversed(created):
-            destination = checked_path(project, relative)
-            if destination.is_file() and destination.read_bytes() == files[relative]:
-                destination.unlink()
+            try:
+                destination = checked_path(project, relative)
+                if not destination.exists():
+                    continue
+                if destination.is_file() and destination.read_bytes() == files[relative]:
+                    destination.unlink()
+                else:
+                    incomplete.append(relative.as_posix())
+            except (OSError, ValueError):
+                incomplete.append(relative.as_posix())
+        if incomplete:
+            raise ValueError("Install failed. Review these paths, then run --check before retrying.\n"
+                             + "\n".join(incomplete)) from error
         raise
     print(f"Installed {len(AGENTS)} agents and {SKILL}")
 
