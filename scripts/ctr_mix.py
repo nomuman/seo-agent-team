@@ -1,6 +1,7 @@
 """Compare click-through rates with the previous impression mix held fixed."""
 import argparse
 import csv
+from decimal import Decimal
 from fractions import Fraction
 import io
 import re
@@ -32,13 +33,22 @@ def segments(text):
         raise ValueError
 
 
+def percent(value, signed=False):
+    scaled = Decimal(value.numerator * 100) / Decimal(value.denominator)
+    sign = "+" if signed else ""
+    label = f"{scaled:{sign}.4f}"
+    if value and Decimal(label) == 0:
+        return f"{scaled:{sign}.4e}"
+    return label
+
+
 def reference_check(previous, current):
     """Interpolate audience shares, keeping each segment's rate change fixed."""
-    print(f"Within segments at current shares: {float(100*current):+.4f} pp")
+    print(f"Within segments at current shares: {percent(current, signed=True)} pp")
     if previous * current < 0:
         crossing = previous / (previous - current)
         print(f"Direction is reference-sensitive. Approximate break-even at "
-              f"{float(100*crossing):.4f}% of the way from previous to current shares.")
+              f"{percent(crossing)}% of the way from previous to current shares.")
         print("Report both estimates before choosing an audience to optimize for.")
     elif previous == current == 0:
         print("Within-segment estimate is flat at both reference mixes.")
@@ -54,9 +64,9 @@ def report(rows):
     end = Fraction(new, after)
     fixed = sum(Fraction(b * c, d) for _, b, c, d in rows) / before
     changes = [Fraction(c, d) - Fraction(a, b) for a, b, c, d in rows]
-    print(f"Observed CTR: {float(100*start):.4f}% -> {float(100*end):.4f}%")
-    print(f"Current CTR with previous impression shares: {float(100*fixed):.4f}%")
-    print(f"Within segments {float(100*(fixed-start)):+.4f} pp | Mix {float(100*(end-fixed)):+.4f} pp")
+    print(f"Observed CTR: {percent(start)}% -> {percent(end)}%")
+    print(f"Current CTR with previous impression shares: {percent(fixed)}%")
+    print(f"Within segments {percent(fixed-start, signed=True)} pp | Mix {percent(end-fixed, signed=True)} pp")
     if (end < start and min(changes) > 0) or (end > start and max(changes) < 0):
         print("Reversal. Every segment moved against the overall CTR.")
     elif (end - start) * (fixed - start) < 0:

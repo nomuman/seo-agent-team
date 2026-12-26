@@ -83,3 +83,12 @@ class MixTest(unittest.TestCase):
         self.assertIn("Reversal", result.stdout)
         self.assertIn("same direction", result.stdout)
         self.assertNotIn("reference-sensitive", result.stdout)
+
+    def test_tiny_opposite_changes_keep_their_signs(self):
+        result = self.measure("A,0,8000000,1,4000000\nB,1,2000000,0,6000000\n")
+        self.assertIn("reference-sensitive", result.stdout)
+        self.assertIn("+1.0000e-5 pp", result.stdout)
+        self.assertIn("-2.0000e-5 pp", result.stdout)
+        flat = self.measure("A,0,50,0,40\nB,5,50,6,60\n")
+        self.assertIn("+0.0000 pp", flat.stdout)
+        self.assertNotIn("e-0", flat.stdout)
